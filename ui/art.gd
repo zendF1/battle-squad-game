@@ -346,8 +346,13 @@ static var _boss_sides := {} # boss art id -> boss_side() ({} = none)
 static var _boss_pictures := {} # path -> Texture2D (null = none)
 
 
+## A minion's art folder under its boss's (art id -> path under bosses/): Cua Dung Nham's Cua con.
+const MINION_DIRS := {"crab": "lava_crab/minion"}
+
+
+## A boss's (or a minion's, MINION_DIRS) art folder.
 static func boss_dir(id: String) -> String:
-	return ROOT + "bosses/%s/" % id
+	return ROOT + "bosses/%s/" % str(MINION_DIRS.get(id, id))
 
 
 ## A boss's drawn side view (assets/bosses/<id>/side/side.json and its frames, written by
@@ -426,6 +431,15 @@ static func boss_skin(id: String, name: String = "idle") -> Dictionary:
 	data["shards"] = shards
 	data["glow"] = _vec2(raw.get("glow", []))
 	data["motion"] = str(raw.get("motion", "idle"))
+	data["glow_bone"] = str(raw.get("glowBone", "staff")) # the bone carrying the glow
+	var gc = raw.get("glowColour")
+	if gc is Array and gc.size() >= 3:
+		data["glow_colour"] = Color(float(gc[0]), float(gc[1]), float(gc[2]))
+	var eyes: Array = []
+	for e in raw.get("eyes", []):
+		if e is Array and e.size() >= 2:
+			eyes.append(_vec2(e))
+	data["eyes"] = eyes
 	out.merge(data)
 	return out
 
@@ -441,6 +455,138 @@ static func boss_picture(id: String, name: String) -> Texture2D:
 		t = _boss_texture(path)
 	_boss_pictures[path] = t
 	return t
+
+
+static var _boss_parts := {} # boss art id -> boss_parts() ({} = none)
+
+
+## A boss's loose parts (assets/bosses/<id>/parts/parts.json and its PNGs, written by
+## tools/import_boss_frames.gd: Đĩa Bay Thép's hull and dome, its death pops the dome off):
+## {height (the body, texture px as in side.json), parts {name: {texture, at (its top-left from the
+## feet, texture px at the frames' scale), size, pivot (optional: the point it turns round, its own
+## px)}}}; {} without them or when a part is missing.
+static func boss_parts(id: String) -> Dictionary:
+	if _boss_parts.has(id):
+		return _boss_parts[id]
+	var out := {}
+	_boss_parts[id] = out
+	var dir := boss_dir(id) + "parts/"
+	if id == "" or not id.is_valid_filename() or not FileAccess.file_exists(dir + "parts.json"):
+		return out
+	var data := _load_json(dir + "parts.json")
+	if not data.get("parts") is Dictionary or float(data.get("height", 0.0)) <= 0.0:
+		return out
+	var parts := {}
+	for name in data["parts"]:
+		var spec = data["parts"][name]
+		if not spec is Dictionary:
+			continue
+		var tex := _boss_texture(dir + str(spec.get("file", "")))
+		if tex == null:
+			push_warning("art: %s%s missing, no boss parts" % [dir, spec.get("file", "")])
+			return out
+		parts[str(name)] = {"texture": tex, "at": _vec2(spec.get("at", [])), "size": _vec2(spec.get("size", [])), "z": int(spec.get("z", parts.size()))}
+		if spec.get("pivot") is Array: # the point it turns round (its own px: the cannon's hub)
+			parts[str(name)]["pivot"] = _vec2(spec["pivot"])
+	out.merge({"height": float(data["height"]), "parts": parts})
+	return out
+
+
+static var _boss_points := {} # boss art id -> boss_points() ({} = none)
+
+
+## A drawn boss's points per frame (assets/bosses/<id>/side/points.json, written by its
+## make_frames.py: Khổng Lồ Đá, Mộc Tinh), in the unit frame (the body 100 tall, the feet at the origin,
+## facing right, y down): {rest {joint: Vector2} (restJoints), frames {anim: [{name: Vector2 (a point),
+## Vector3 (x, y, degrees: a joint and its turn) or float (a level: glow, eyesLit)}]}}; {} without one.
+static func boss_points(id: String) -> Dictionary:
+	if _boss_points.has(id):
+		return _boss_points[id]
+	var out := {}
+	_boss_points[id] = out
+	var path := boss_dir(id) + "side/points.json"
+	if id == "" or not id.is_valid_filename() or not FileAccess.file_exists(path):
+		return out
+	var data := _load_json(path)
+	if not data.get("frames") is Dictionary:
+		return out
+	var rest := {}
+	if data.get("restJoints") is Dictionary:
+		for j in data["restJoints"]:
+			rest[str(j)] = _vec2(data["restJoints"][j])
+	var frames := {}
+	for anim in data["frames"]:
+		var list: Array = []
+		for f in data["frames"][anim]:
+			var pts := {}
+			if f is Dictionary:
+				for key in f:
+					var v = f[key]
+					if v is Array and v.size() >= 3:
+						pts[str(key)] = Vector3(float(v[0]), float(v[1]), float(v[2]))
+					elif v is Array and v.size() == 2:
+						pts[str(key)] = Vector2(float(v[0]), float(v[1]))
+					elif v is float or v is int: # a level (Mộc Tinh's glow, eyesLit)
+						pts[str(key)] = float(v)
+			list.append(pts)
+		frames[str(anim)] = list
+	out.merge({"rest": rest, "frames": frames})
+	return out
+
+
+static var _boss_turrets := {} # boss art id -> boss_turret() ({} = none)
+
+
+## A boss's turret (assets/bosses/<id>/turret/turret.json and its state pictures, written by
+## tools/import_boss_frames.gd: Đĩa Bay Thép's twin cannon, drawn over the body and turned to aim):
+## {height (the body, texture px as in side.json), size, pivot (the hub in each picture, px),
+## frames {state: Texture2D} (idle, charge_0, charge_1, hot, recoil_0, recoil_1), mount (the pivot
+## from the feet, texture px at the frames' scale), tips {mid, upper, lower} (the muzzles from the
+## pivot pointing right, texture px), recoil {state: px back}, rest (degrees), range (Vector2 lo, hi
+## degrees: 0 forward, + down, facing right), body_frames {anim: [Vector3(x, y, turn)]} (the
+## mount and the degrees each body frame adds)}; {} without one or when a picture is missing.
+static func boss_turret(id: String) -> Dictionary:
+	if _boss_turrets.has(id):
+		return _boss_turrets[id]
+	var out := {}
+	_boss_turrets[id] = out
+	var dir := boss_dir(id) + "turret/"
+	if id == "" or not id.is_valid_filename() or not FileAccess.file_exists(dir + "turret.json"):
+		return out
+	var data := _load_json(dir + "turret.json")
+	if not data.get("frames") is Array or not data.get("mount") is Array or not data.get("tips") is Dictionary \
+			or float(data.get("height", 0.0)) <= 0.0:
+		return out
+	var frames := {}
+	for stem in data["frames"]:
+		var tex := _boss_texture(dir + str(stem) + ".png")
+		if tex == null:
+			push_warning("art: %s%s.png missing, no turret" % [dir, stem])
+			return out
+		frames[str(stem)] = tex
+	if not frames.has("idle"):
+		return out
+	var tips := {}
+	for k in data["tips"]:
+		if data["tips"][k] is Array:
+			tips[str(k)] = _vec2(data["tips"][k])
+	var body_frames := {}
+	if data.get("bodyFrames") is Dictionary:
+		for anim in data["bodyFrames"]:
+			var list: Array = []
+			for f in data["bodyFrames"][anim]:
+				if f is Array and f.size() >= 3:
+					list.append(Vector3(float(f[0]), float(f[1]), float(f[2])))
+			body_frames[str(anim)] = list
+	var recoil := {}
+	if data.get("recoil") is Dictionary:
+		for k in data["recoil"]:
+			recoil[str(k)] = float(data["recoil"][k])
+	var rng: Array = data.get("range", [10.0, 120.0]) if data.get("range") is Array else [10.0, 120.0]
+	out.merge({"height": float(data["height"]), "size": _vec2(data.get("size", [])), "pivot": _vec2(data.get("pivot", [])),
+		"frames": frames, "mount": _vec2(data["mount"]), "tips": tips, "recoil": recoil, "rest": float(data.get("rest", 20.0)),
+		"range": _vec2(rng), "body_frames": body_frames})
+	return out
 
 
 ## A boss texture: the imported one, else the PNG itself with mipmaps (not imported yet).
@@ -1240,7 +1386,10 @@ static func parse_carry(json_path: String) -> Dictionary:
 ## own. Placed by hand in scenes/character/poses/<id>_carry.tscn (assets/README.md): root → CarrySocket
 ## (Node2D) → Preview (Sprite2D: the hug gun, horizontal, muzzle right, at its match size), Body (the
 ## idle frame, over the gun: the gun is behind the body), WalkPreview (editor only:
-## poses/carry_walk.gd). A Preview with no picture stands for the character's iron hug gun at the
+## poses/carry_walk.gd). A character with a bone rig (scenes/character/rig/) has its rig there
+## instead (poses/carry_rig.gd: Body, HeldPreview, WalkPreview): CarrySocket / Preview are then its
+## back sling and gun length in the match (character.gd rig_back()). hold_row: the Preview gun's
+## hold row (texture px). A Preview with no picture stands for the character's iron hug gun at the
 ## hug scale, held 0.18 along it on its muzzle row.
 static func carry_pose(id: String) -> Dictionary:
 	var back: Dictionary = character_look(id).get("carry", {}).get("back", {})
@@ -1277,7 +1426,8 @@ static func carry_pose(id: String) -> Dictionary:
 			var hs := hug_scale()
 			preview = Transform2D(0.0, Vector2(hs, hs), 0.0, Vector2.ZERO) * Transform2D(0.0, -Vector2(0.18 * float(own["size"].x), float(own["muzzle"].y)))
 		out.merge({"socket": sock.transform, "preview": preview, "hold": preview.affine_inverse() * Vector2.ZERO,
-			"muzzle_y": float(meta["muzzle"].y), "length": maxf(1.0, float(meta["size"].x)), "texture": tex})
+			"muzzle_y": float(meta["muzzle"].y), "hold_row": float(meta.get("pivot", meta["muzzle"]).y),
+			"length": maxf(1.0, float(meta["size"].x)), "texture": tex})
 	if root != null:
 		root.free()
 	return out

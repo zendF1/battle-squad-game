@@ -51,6 +51,16 @@ extends SceneTree
 ## <out>/side/side.json: {size [w, h], pivot [x, y] (the feet, texture px), height (the body,
 ## texture px), width (the cloak's median width), facing 1 (drawn facing right), anims {name:
 ## {frames [stems], fps, loop, peak (optional: the frame of the effect's peak, the burst's flash)}}}.
+## A sheet already on transparency (`background.key` "alpha": frames made by a script, such as
+## art_source/bosses/steel_robot/make_frames.py) is not keyed, only its faint px cleared; its feet given
+## per frame (`anchors`) and its scale by `bodyHeight` when the body colours do not measure it.
+## `parts` (_import_parts()): separate sprites of the figure at the frames' scale, placed from the feet
+## (a part's `pivots` point too: the cannon turns on it; `z`: its place in the config's order, back
+## to front: Khổng Lồ Đá's death pieces).
+## `turret` (_import_turret()): a part that turns to aim (Đĩa Bay Thép's twin cannon), its states in
+## one row of fixed cells drawn pointing right round a pivot, with the geometry make_frames.py wrote
+## (`data`): <out>/turret/<state>.png on one canvas + turret.json (the pivot, its mount from the feet,
+## the muzzle tips, the rest angle and range, per body frame the mount; texture px and unit frame).
 ## Pictures (`pictures.<name>`: src, watermark, size): keyed the same way, trimmed to the content
 ## (+ `margin` px), centred on a square canvas, scaled to `size` px: <out>/<name>.png (portrait,
 ## bust). Every frame and picture last gets the `tone` lift (tone(): lighten, desaturateDark).
@@ -60,8 +70,10 @@ extends SceneTree
 ## its body is `height` px (the frames' feet and body: the boss body draws both at the same size),
 ## its mesh (tools/full_mesh.gd: every visible px covered, gaps 0; faint corner px it misses are
 ## cleared), the `bones` [name, parent, joint, tip joint, strength] on the `joints` (source px; feet =
-## the measured hem bottom; crystal = the staff's glow) and their weights, the loop's tracks
-## (match/boss/skin_idle.gd or skin_fly.gd by `motion`): <out>/skin/<name>/body.png, shard_<i>.png,
+## the measured hem bottom, or `feet` given, with `bodyHeight` (source px) for the scale; crystal = the
+## staff's glow, or `glow` {joint, bone, colour}) and their weights, the loop's tracks
+## (match/boss/skin_idle.gd or skin_fly.gd by `motion`, or the config's own `tracks`: _skin_tracks();
+## `eyes` [[x, y]] source px carried into skin.json): <out>/skin/<name>/body.png, shard_<i>.png,
 ## skin.json (the full.json format of tools/cut_sheet.gd + motion, shards, glow, gaps); a row at
 ## rest on the contact sheet, <name>_bones.png beside it. A new PNG gets an .import with mipmaps (shown smaller than drawn), an existing .import is
 ## never touched; until the editor imports them the game reads the PNGs (ui/art.gd).
@@ -192,7 +204,10 @@ func _import(id: String, contact: String) -> bool:
 			frames[key] = composed[key]
 		var sorted := heights.duplicate()
 		sorted.sort()
-		var body_h := float(spec.get("bodyHeight", sorted[sorted.size() / 2]))
+		if not spec.has("bodyHeight") and sorted.is_empty():
+			push_error("import_boss_frames: %s: no frame measured and no bodyHeight" % anim)
+			return false
+		var body_h := float(spec["bodyHeight"]) if spec.has("bodyHeight") else float(sorted[sorted.size() / 2])
 		for m in frames:
 			if is_nan(float(m["top"])):
 				m["top"] = float(m["feet"].y) - body_h
@@ -274,6 +289,10 @@ func _import(id: String, contact: String) -> bool:
 		var pic := picture(src_img, int(pc.get("size", 512)), int(pc.get("margin", 8)))
 		tone(pic, cfg.get("tone", {}))
 		_save(pic, out_dir + str(pname) + ".png")
+	if cfg.get("parts") is Dictionary and not _import_parts(dir, out_dir, cfg, target):
+		return false
+	if cfg.get("turret") is Dictionary and not _import_turret(dir, out_dir, cfg, target):
+		return false
 	var skins: Dictionary = cfg.get("skins", {}) if cfg.get("skins") is Dictionary else {}
 	var skin_rows: Array = []
 	for sname in skins:
@@ -291,6 +310,120 @@ func _import(id: String, contact: String) -> bool:
 	order = skin_rows + order
 	if contact != "":
 		_contact(written, order, canvas, pivot, target, contact)
+	return true
+
+
+## Separate sprites of the figure (config `parts`: {bodyHeight (source px), feet [x, y] (source px),
+## src {name: picture}}: pictures the size of one frame cell with the figure where a frame has it,
+## each a piece of it, such as the UFO's hull and dome for its death): keyed like the frames, scaled
+## by the same `height` / bodyHeight, trimmed, written as <out>/parts/<name>.png, and
+## <out>/parts/parts.json {height, parts {name: {file, at (its top-left from the feet, texture px),
+## size, pivot (with `pivots` {name: [x, y]} picture px: that point in the part's own px, the cannon's
+## hub it turns round)}}}: drawn at `at` from the frames' pivot they sit where the frame shows them.
+func _import_parts(dir: String, out_dir: String, cfg: Dictionary, target: float) -> bool:
+	var pc: Dictionary = cfg["parts"]
+	var k := target / float(pc.get("bodyHeight", target))
+	var feet := Vector2(float(pc["feet"][0]), float(pc["feet"][1])) if pc.get("feet") is Array else Vector2.ZERO
+	var pivots: Dictionary = pc.get("pivots", {}) if pc.get("pivots") is Dictionary else {}
+	var rows := {}
+	for pname in pc.get("src", {}):
+		var img := _load(dir + str(pc["src"][pname]))
+		if img == null:
+			return false
+		keyed(img, spec_cfg(cfg, pc))
+		var used := img.get_used_rect()
+		if used.size == Vector2i.ZERO:
+			push_error("import_boss_frames: part %s is empty" % pname)
+			return false
+		used = used.grow(2).intersection(Rect2i(Vector2i.ZERO, img.get_size()))
+		var at := (Vector2(used.position) - feet) * k
+		var size := Vector2i(maxi(1, roundi(used.size.x * k)), maxi(1, roundi(used.size.y * k)))
+		var pic := ImportGuns.scaled(img.get_region(used), size)
+		tone(pic, cfg.get("tone", {}))
+		_save(pic, out_dir + "parts/%s.png" % pname)
+		rows[pname] = {"file": "%s.png" % pname, "at": [snappedf(at.x, 0.1), snappedf(at.y, 0.1)], "size": [size.x, size.y], "z": rows.size()}
+		if pivots.get(pname) is Array:
+			var sc := Vector2(size) / Vector2(used.size)
+			var pv := (Vector2(float(pivots[pname][0]), float(pivots[pname][1])) - Vector2(used.position)) * sc
+			rows[pname]["pivot"] = [snappedf(pv.x, 0.01), snappedf(pv.y, 0.01)]
+	var out := {"_doc": "Written by tools/import_boss_frames.gd from art_source/bosses/<id>/import.json parts (do not edit). Each part: file, at (its top-left from the feet, the frames' pivot, texture px at the frames' scale), size, z (the draw order: the config's order, back to front), pivot (optional: the point it turns round, px in its own picture: the cannon drawn pointing right, its hub); height: the body (texture px) as in side.json.",
+		"height": target, "parts": rows}
+	_write_text(out_dir + "parts/parts.json", JSON.stringify(out, "\t", false) + "\n")
+	return true
+
+
+## A part that turns to aim (config `turret`: {src (one row of fixed cells, transparent, each state
+## drawn pointing right with its pivot at the same cell px), data (the geometry make_frames.py wrote:
+## cell, pivot, frames, mount, tips, recoil, rest, range, bodyFrames; picture px), bodyHeight}): the
+## cells cut, trimmed to their union (+2 px), scaled like the frames (`height` / bodyHeight), written as
+## <out>/turret/<frame>.png on one canvas, and <out>/turret/turret.json: size, pivot (texture px in
+## each picture), states {name: [frames]} (charge_0, charge_1 → charge), every point in texture px and
+## in the unit frame BossArt draws in (`unit`: the body 100 tall, the feet at the origin, facing right):
+## mount (the pivot from the feet), tips (the muzzles' glowing centres from the pivot, pointing right),
+## recoil (how far back a state has the barrels), rest / range (degrees, 0 right, positive down) and
+## bodyFrames (per body frame [x, y, turn]: the pivot from the feet and the degrees the frame adds).
+func _import_turret(dir: String, out_dir: String, cfg: Dictionary, target: float) -> bool:
+	var tc: Dictionary = cfg["turret"]
+	var data = JSON.parse_string(FileAccess.get_file_as_string(dir + str(tc.get("data", ""))))
+	if not data is Dictionary:
+		push_error("import_boss_frames: turret data %s%s missing" % [dir, tc.get("data", "")])
+		return false
+	var sheet := _load(dir + str(tc["src"]))
+	if sheet == null:
+		return false
+	keyed(sheet, spec_cfg(cfg, tc))
+	var k := target / float(tc.get("bodyHeight", target))
+	var cell := Vector2i(int(data["cell"][0]), int(data["cell"][1]))
+	var names: Array = data["frames"]
+	var union := Rect2i()
+	for i in names.size():
+		var u := sheet.get_region(Rect2i(i * cell.x, 0, cell.x, cell.y)).get_used_rect()
+		if u.size != Vector2i.ZERO:
+			union = u if union.size == Vector2i.ZERO else union.merge(u)
+	if union.size == Vector2i.ZERO:
+		push_error("import_boss_frames: the turret sheet is empty")
+		return false
+	union = union.grow(2).intersection(Rect2i(Vector2i.ZERO, cell))
+	var size := Vector2i(maxi(1, roundi(union.size.x * k)), maxi(1, roundi(union.size.y * k)))
+	var sc := Vector2(size) / Vector2(union.size)
+	var states := {}
+	for i in names.size():
+		var pic := ImportGuns.scaled(sheet.get_region(Rect2i(Vector2i(i * cell.x, 0) + union.position, union.size)), size)
+		tone(pic, cfg.get("tone", {}))
+		_save(pic, out_dir + "turret/%s.png" % names[i])
+		var state := str(names[i])
+		var cut := state.rfind("_")
+		if cut > 0 and state.substr(cut + 1).is_valid_int():
+			state = state.substr(0, cut)
+		if not states.has(state):
+			states[state] = []
+		states[state].append(str(names[i]))
+	var pivot := (Vector2(float(data["pivot"][0]), float(data["pivot"][1])) - Vector2(union.position)) * sc
+	var unit := 100.0 / target
+	var pt := func(v: Array, f: float) -> Array: return [snappedf(float(v[0]) * f, 0.01), snappedf(float(v[1]) * f, 0.01)]
+	var tips := {}
+	var tips_unit := {}
+	for t in data["tips"]:
+		tips[t] = pt.call(data["tips"][t], k)
+		tips_unit[t] = pt.call(data["tips"][t], k * unit)
+	var recoil := {}
+	for r in data.get("recoil", {}):
+		recoil[r] = snappedf(float(data["recoil"][r]) * k, 0.01)
+	var body_frames := {}
+	for anim in data.get("bodyFrames", {}):
+		body_frames[anim] = []
+		for row in data["bodyFrames"][anim]:
+			body_frames[anim].append([snappedf(float(row[0]) * k, 0.01), snappedf(float(row[1]) * k, 0.01), float(row[2])])
+	var out := {
+		"_doc": "Written by tools/import_boss_frames.gd from art_source/bosses/<id>/import.json turret and make_frames.py's turret data (do not edit). The turret pictures (turret/<frame>.png, one canvas `size`) are drawn pointing right (0 degrees) round `pivot` (texture px in each picture). Points in texture px at the frames' scale (height: the body as in side.json) and in `unit` (the unit frame: the body 100 tall, the feet at the origin, facing right, y down): mount = the pivot from the feet on a body frame at rest; tips = the muzzles' glowing centres from the pivot when pointing right (upper = the far barrel, lower = the near one, mid = between them, on the line from the pivot); recoil = how far back a state has the barrels; rest / range = degrees (0 right, positive down, facing right; mirror for facing left); bodyFrames = per body frame [x, y, turn]: the pivot from the feet and the degrees that frame adds (the hurt's tilt).",
+		"height": target, "size": [size.x, size.y], "pivot": [snappedf(pivot.x, 0.01), snappedf(pivot.y, 0.01)],
+		"frames": names, "states": states,
+		"mount": pt.call(data["mount"], k), "tips": tips, "recoil": recoil,
+		"unit": {"mount": pt.call(data["mount"], k * unit), "tips": tips_unit},
+		"rest": float(data.get("rest", 0.0)), "range": data.get("range", [0.0, 90.0]),
+		"bodyFrames": body_frames,
+	}
+	_write_text(out_dir + "turret/turret.json", JSON.stringify(out, "\t", false) + "\n")
 	return true
 
 
@@ -325,6 +458,10 @@ func _import_skin(dir: String, out_dir: String, cfg: Dictionary, sname: String, 
 		return {}
 	var src_feet: Vector2 = m["feet"]
 	var src_h := src_feet.y - float(m["top"])
+	if sk.get("feet") is Array: # given (the frames' feet exactly: idle ↔ frames do not jump)
+		src_feet = Vector2(float(sk["feet"][0]), float(sk["feet"][1])) - crop
+	if sk.has("bodyHeight"):
+		src_h = float(sk["bodyHeight"])
 	var height := float(sk.get("height", 360))
 	var s := height / src_h
 	var pad := int(sk.get("pad", 6))
@@ -378,7 +515,12 @@ func _import_skin(dir: String, out_dir: String, cfg: Dictionary, sname: String, 
 		var at: Vector2 = to_px.call(Vector2(r.position))
 		rest.blend_rect(simg, Rect2i(Vector2i.ZERO, ss), Vector2i(at.round()))
 		shards.append({"file": "shard_%d.png" % i, "at": [at.x, at.y], "size": [ss.x, ss.y]})
-	var glow: Vector2 = to_px.call(joints.get("crystal", Vector2.ZERO))
+	var glow_cfg: Dictionary = sk.get("glow", {}) if sk.get("glow") is Dictionary else {}
+	var glow: Vector2 = to_px.call(joints.get(str(glow_cfg.get("joint", "crystal")), Vector2.ZERO))
+	var eyes: Array = []
+	for e in sk.get("eyes", []):
+		var ep: Vector2 = to_px.call(Vector2(float(e[0]), float(e[1])) - crop)
+		eyes.append([ep.x, ep.y])
 	var v: Array = []
 	for p in mesh["vertices"]:
 		v.append([snappedf(p.x, 0.1), snappedf(p.y, 0.1)])
@@ -395,14 +537,14 @@ func _import_skin(dir: String, out_dir: String, cfg: Dictionary, sname: String, 
 			"strength": b["strength"]})
 	var names: Array = bones.map(func(b): return b["name"])
 	var out := {
-		"_doc": "Written by tools/import_boss_frames.gd from art_source/bosses/<id>/import.json skin (do not edit: edit the config and re-run). The full.json format of the lobby characters (ui/art.gd parse_full(), scenes/character/full_body.gd): size, pivot (the feet: the frost-mist hem's bottom centre), height (the body, hood top to the feet, px), scale, bones, anims (the idle: match/boss/skin_idle.gd), mesh, weights; plus shards [{file, at (top-left px), size}] and glow (the staff crystal, px).",
+		"_doc": "Written by tools/import_boss_frames.gd from art_source/bosses/<id>/import.json skin (do not edit: edit the config and re-run). The full.json format of the lobby characters (ui/art.gd parse_full(), scenes/character/full_body.gd): size, pivot (the feet: the frost-mist hem's bottom centre), height (the body, hood top to the feet, px), scale, bones, anims (the idle: match/boss/skin_idle.gd), mesh, weights; plus shards [{file, at (top-left px), size}] and glow (the staff crystal, or the config's glow joint, px); optional glowBone (the bone carrying the glow), glowColour [r, g, b] and eyes [[x, y], ...] (px).",
 		"source": "art_source/bosses/" + dir.trim_suffix("/").get_file() + "/" + str(sk["src"]),
 		"size": [size.x, size.y],
 		"pivot": [pivot.x, pivot.y],
 		"height": height,
 		"scale": 1.0,
 		"bones": bone_rows,
-		"anims": {"idle": SkinFly.tracks(names, height) if str(sk.get("motion", "idle")) == "glide" else SkinIdle.tracks(names, height)},
+		"anims": {"idle": _skin_tracks(sk, names, height)},
 		"motion": str(sk.get("motion", "idle")),
 		"shards": shards,
 		"glow": [glow.x, glow.y],
@@ -410,6 +552,12 @@ func _import_skin(dir: String, out_dir: String, cfg: Dictionary, sname: String, 
 		"mesh": {"vertices": v, "triangles": Array(mesh["triangles"])},
 		"weights": wt,
 	}
+	if glow_cfg.has("bone"):
+		out["glowBone"] = str(glow_cfg["bone"])
+	if glow_cfg.get("colour") is Array:
+		out["glowColour"] = glow_cfg["colour"]
+	if not eyes.is_empty():
+		out["eyes"] = eyes
 	_write_text(sub + "skin.json", JSON.stringify(out) + "\n")
 	if debug_dir != "":
 		var dbg := rest.duplicate()
@@ -428,6 +576,36 @@ func _import_skin(dir: String, out_dir: String, cfg: Dictionary, sname: String, 
 		DirAccess.make_dir_recursive_absolute(debug_dir)
 		dbg.save_png(debug_dir.path_join("%s_bones.png" % sname))
 	return {"image": rest, "pivot": pivot, "height": height}
+
+
+## A skin's loop as lobby_full_anims.json tracks: `motion` "glide" match/boss/skin_fly.gd, "idle"
+## match/boss/skin_idle.gd (the witch's float), or a `tracks` config of its own ({period (s), keys,
+## bones {name: {rot (degrees), y (of the height, up), sy, lag (radians behind), harmonic}}}: each a
+## sine of the loop, the same formula as SkinIdle.bone(); Khổng Lồ Đá's breath, motion "breath").
+static func _skin_tracks(sk: Dictionary, names: Array, height: float) -> Dictionary:
+	if str(sk.get("motion", "idle")) == "glide":
+		return SkinFly.tracks(names, height)
+	if not sk.get("tracks") is Dictionary:
+		return SkinIdle.tracks(names, height)
+	var tc: Dictionary = sk["tracks"]
+	var period := float(tc.get("period", SkinIdle.PERIOD))
+	var keys := maxi(3, int(tc.get("keys", SkinIdle.KEYS)))
+	var motion: Dictionary = tc.get("bones", {})
+	var out := {}
+	for b in names:
+		if not motion.has(str(b)):
+			continue
+		var m: Dictionary = motion[str(b)]
+		var tr := {"t": [], "rot": [], "y": [], "sy": []}
+		for k in keys:
+			var t := period * k / float(keys - 1)
+			var ph := TAU / period * t * float(m.get("harmonic", 1.0)) - float(m.get("lag", 0.0))
+			tr["t"].append(snappedf(t, 0.0001))
+			tr["rot"].append(snappedf(float(m.get("rot", 0.0)) * sin(ph), 0.0001))
+			tr["y"].append(snappedf(-float(m.get("y", 0.0)) * sin(ph) * height, 0.01))
+			tr["sy"].append(snappedf(1.0 + float(m.get("sy", 0.0)) * sin(ph), 0.0001))
+		out[str(b)] = tr
+	return {"length": period, "loop": true, "tracks": out}
 
 
 ## The skin picture's orbiting shards cut out (`shards` {centres [[x, y]] source px, radius}): every
@@ -543,6 +721,9 @@ static func spec_cfg(cfg: Dictionary, spec: Dictionary) -> Dictionary:
 static func keyed(img: Image, opts: Dictionary) -> int:
 	img.convert(Image.FORMAT_RGBA8)
 	var bg: Dictionary = opts["background"]
+	if str(bg.get("key", "")) == "alpha": # already transparent (frames made from parts): only the faint px cleared
+		ImportFrames.clean(img, {"alphaCut": opts["alphaCut"], "keepPieces": 0.0, "defringe": {"band": 0}})
+		return 0
 	var kc := ImportFrames.corner_colour(img, int(bg.get("corner", 8)))
 	var n := ImportFrames.key_background(img, bg)
 	var ds = opts.get("despill")

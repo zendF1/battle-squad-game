@@ -88,8 +88,8 @@ Total about 7.7 MB of PNG (the full-body pictures about 0.45 MB of it, the AI-dr
   `match/views/status_icons.gd`): none shipped yet, the badges are code-drawn; drop a square PNG
   (transparent background, about 64 × 64) named after the effect to replace one (read directly
   until the editor imports it).
-- **Bosses** (`bosses/<bossId>/`: Phù Thuỷ Băng has them; the others are drawn in code,
-  `match/boss/boss_art.gd`, and so is every minion): `side/<anim>_<i>.png` + `side/side.json` (her
+- **Bosses** (`bosses/<bossId>/`: Phù Thuỷ Băng, Đĩa Bay Thép (`steel_robot`), Khổng Lồ Đá (`rock_giant`), Mộc Tinh (`tree_spirit`) and Cua Dung Nham (`lava_crab`) have them; the
+  others are drawn in code, `match/boss/boss_art.gd`, and so is every minion but Cua con (`crab`: its frames in `bosses/lava_crab/minion/`, `ui/art.gd` MINION_DIRS)): `side/<anim>_<i>.png` + `side/side.json` (her
   match figure: cast, burst, blizzard, summon, hurt (and the unused fly frames) on one shared canvas,
   the feet = the frost-mist hem's bottom centre on the pivot; `match/boss/boss_body.gd` draws them
   `bodySize` × 40 × 1.45 px tall, mirrored facing left; her death is made in code from the first hurt
@@ -106,7 +106,62 @@ Total about 7.7 MB of PNG (the full-body pictures about 0.45 MB of it, the AI-dr
   shards; `README.txt` there):
   `$GODOT --headless --path . -s tools/import_boss_frames.gd -- ice_witch`. A boss gets drawn art
   by getting a `side/side.json` (with an idle), no code change; read directly until the editor
-  imports the PNGs.
+  imports the PNGs. Đĩa Bay Thép has one source picture only (`art_source/bosses/steel_robot/
+  concept/ufo_v1.png`): `make_frames.py` there cuts it into parts and redraws every frame (idle 7,
+  fly 4, cast 6, burst 6, summon 4, hurt 2; transparent sheets, `background.key` "alpha") and its
+  pictures, plus `parts/hull.png`, `parts/dome.png`, `parts/cannon.png` + `parts/parts.json` (each
+  part's top-left from the feet, read by `Art.boss_parts()`; the cannon's `pivot`: its hub in its own
+  px) for its death; the feet = the claw's bottom centre. Its twin cannon is a turret of its own
+  (round 2): the body frames have no cannon (a socket under the bowl), `turret/<state>.png` (idle,
+  charge_0, charge_1, hot, recoil_0, recoil_1; one canvas, drawn pointing right round `pivot`) +
+  `turret/turret.json` (the importer's `turret`: the mount from the feet and the muzzle tips from the
+  pivot in texture px and in the unit frame, the recoil per state, rest 20 and range 10..120 degrees,
+  the mount and turn per body frame) for the match to turn toward each shot, the muzzle flash, smoke
+  and beams drawn at the tips (read by `Art.boss_turret()`; `match/boss/boss_body.gd` draws it over
+  the body and turns it, `match/boss/turret_model.gd` the angles, clamp and plan; the crash pops
+  `parts/cannon.png` off round its `pivot`). In a
+  match it hovers (game data `flying`: the flier's bob, banking into a flight × `BossArt.LEAN`, pale
+  cyan jet puffs under the claws, `BossArt.TRAIL`) and dies by crashing (`BossArt.DEATH` "crash", in
+  code: the hurt frame shakes with sparks and smoke, the dome part pops off, the hull part tumbles
+  down charring and blows up in fire, smoke and steel debris) instead of the witch's shatter.
+  Khổng Lồ Đá (`rock_giant`) also has one source picture only (`art_source/bosses/rock_giant/
+  concept/ram_golem_v1.png`, the user's: front view): `make_frames.py` there cuts it into parts and
+  poses them on a skeleton (idle 10, throw 8, roll 7, stomp 9, spikes 7, summon 6, hurt 2, death 3;
+  the body = the horns' top to the soles, the feet = the soles' midpoint), plus `skin/idle/` (the rest
+  pose on a skeleton, motion "breath": import.json `tracks`, glow = the gem, `glowBone` torso,
+  `glowColour`, `eyes`), `parts/<piece>.png` + `parts.json` (its death's pieces in the last death
+  frame's pose with their `z`: horns, helmet, pads, torso and belt split along the cracks, arms,
+  fists, legs) and `side/points.json` (per frame, unit frame: the gem, the fists, the throwing
+  knuckles, the eyes, the chest / pads / belt / head joints and turns, for the plates and glows the
+  game draws: `Art.boss_points()`; how the match uses them, its skills' animations and its crumble:
+  `docs/boss-khong-lo-da-art.md`).
+  Mộc Tinh (`tree_spirit`) too (`art_source/bosses/tree_spirit/concept/ancient_tree_v1.png`, the user's:
+  front view): `make_frames.py` there poses the whole picture with a smooth skin (a tree bends: the
+  parts' weights blurred, no rigid cut-outs) and draws the glows (eyes, mushrooms, crystals with their
+  soft halo layer, the heart), the withering, the cracks, a root that snakes along the ground and
+  falling leaves: idle 12, vine_lash 7, poison_thorns 8, life_drain 8, root_drag 8, summon 7, hurt 2,
+  death 4 (named after its skills; the body = the canopy's top to the ground line, the feet = the
+  trunk's foot), `skin/idle/` (motion "breath": the canopy clumps, twigs and side roots sway; glow =
+  the heart on the trunk, mint, `glowBone` trunk; `eyes`), `parts/` (the death's pieces: four withered
+  canopy clumps, twigs, side roots, outer roots, the trunk; `z`) and `side/points.json` (per frame:
+  the heart, the canopy's thorn point, the eyes, the mushroom cluster, glow / eyes levels, the drag
+  root's tip; how the match uses them, its skills' animations, its falling leaves and its wither:
+  `docs/boss-moc-tinh-art.md`).
+  Cua Dung Nham (`lava_crab`) too (`art_source/bosses/lava_crab/concept/lava_crab_v1.png`, the user's: 3/4
+  view facing right): `make_frames.py` there cuts it into rigid parts (shell, arms, claws, upper
+  pincers, two-segment legs posed by IK on their tips, four far legs added behind, the drips hanging
+  down) and draws the lava's glow / blaze / cooling, the eyes' blink, falling drops, a lava spout, cracks
+  and smoke: idle 12, walk 8 (the sideways scuttle, looping while it moves), fire_bombs 8, claw_slam 9,
+  pincer 8, summon 7, hurt 2, death 5 (the body = the raised left claw's top to the ground, the feet =
+  the middle of the legs' ground contact), `skin/idle/` (motion "breath", glow = the shell's middle in
+  ember orange, `glowBone` body, `eyes`), `parts/` (the death's pieces: legs, shell halves, arms, claws,
+  pincers; `z`) and `side/points.json` (per frame: heart, shellTop (the bombs), eyes, claw tips, the
+  slam's knuckle, the drips' tips, glow / eyes levels). Its minion Cua con: the same picture warmed
+  and brighter, `minion/side/` (idle, walk, prime, hurt; height 160) + `minion/side/points.json`,
+  imported with `-- lava_crab/minion` (the match reads it through `ui/art.gd` MINION_DIRS). How the
+  match uses them (the walk loop, its skills' animations, the spout, the slam at the claw, the lava
+  drips, the drawn pincer's grab, the cooling death, the minion's walk / prime / fade):
+  `docs/boss-cua-dung-nham-art.md`.
 - **Title plates** (`ui/titles/title_<rarity>.png`, blue / orange / purple / red, and
   `ui/titles/titles.json`: the banner the title name is drawn on, `ui/title_plate.gd`): AI-drawn
   with no text on a dark background, `art_source/ui/titles/title_<rarity>.png`, keyed by
@@ -258,8 +313,9 @@ gun is hug art per tier (`art_source/weapons/hug/water_gun_<tier>.png`, `tools/i
 also the `weapon_water_<tier>` equipment icons), her water orbs per tier
 `art_source/fx/projectiles/water_gun_<tier>.png` (cut from one picture of the four on black,
 `tools/import_projectiles.gd`); the orb's trail and water burst (`fx/water_gun/`) are still painted
-by code. Her pose scenes (`scenes/character/poses/tide_ready.tscn`, `tide_carry.tscn`) hold the hug
-gun on her fists and slung across her back. Her run frames have no water tank on the back (the
+by code. Her ready pose scene (`scenes/character/poses/tide_ready.tscn`) holds the hug gun on her
+fists; in matches she is her chibi bone rig (`characters/tide/rig/`), whose back sling and gun length are
+`tide_carry.tscn`. Her run frames have no water tank on the back (the
 standing, kneeling and lobby pictures do). Her near arm over the hugged gun is the sleeve, the
 forearm and the near fist only (as everyone's: the far fist stays under the gun).
 
@@ -481,6 +537,12 @@ Preview shows it** (`ui/art.gd` `carry_pose()` / `carry_gun_transform()`: any ot
 length, hung at the same place along it), plus the bob and ±2° sway on the walk frames
 (`carry_walk_transform()`). Breathing (idle) scales the whole figure with the gun.
 
+A character with a chibi bone rig (every one: Rookie, Spark, Tanko, Flora, Tide) has its rig in its carry scene instead
+(`poses/carry_rig.gd`: `Body` the rig at rest at the match's scale, `HeldPreview` the rig holding the
+gun at 0° / 45° / 90°, `WalkPreview` the rig walking): `CarrySocket` / `Preview` are then the rig's back
+sling exactly as the match draws it, and the Preview's scale is the rig's gun length, held and slung,
+every kind. See `docs/match-rig.md` ("The back sling and the gun's size").
+
 ### characters/ (baked frames, scene: `scenes/character/character.tscn`)
 
 The frames draw the character with its hands free (the front arm reaches forward, the hand at the gun's
@@ -509,6 +571,38 @@ The game flips it for facing left. The match (`match/views/player_view.gd`, 0.35
 about 52 px tall, feet on the server position) and the fallback of the screens outside it
 (`ui/character_view.gd`, about 2.5 and 1.5 px per unit, when a character has no full-body
 picture; the lobby stage's `hands_free` hides the gun, the bare hand stays).
+
+### characters/<id>/rig/ (the chibi bone rigs, matches only: Rookie, Spark, Tanko, Flora, Tide; `scenes/character/rig/`, dev preview `scenes/dev/rig_preview.tscn`)
+
+In every match (`match/views/player_view.gd` sets `scenes/character/character.gd` `match_rig`) Rookie,
+Spark, Tanko, Flora and Tide are drawn by their rigs instead of their side frames, in any outfit; everywhere else (lobby,
+character select / view, shop, profile, matchmaking card, results, and the match's turn portrait / HUD,
+which use `portrait.png` and `ui/character_view.gd`) keeps the old art. The held gun is any kind's hug art (`ui/art.gd` `hug_gun()`, `weapons/hug.json` hold / muzzle) on
+the rig's gun socket, drawn over the head (covering the face aiming high) and the far arm, under the near
+arm; slung on the back while down. Its length and the sling are the character's carry scene
+(`scenes/character/poses/<id>_carry.tscn`: `CarrySocket` / `Preview` over the rig, tuned in the editor,
+read at runtime). See `docs/match-rig.md`.
+
+Standing in a match is the picture itself (the rig at rest, breathing); the bones move only for the gun
+(drawn, aimed -30..90, the shot's recoil), a hit and the fall. Walking moves no bone: it plays the run
+frames (`run/run_<i>.png` + `run.json`, below) over the slung gun, or, until they exist, the standing
+picture lifting a little with each step.
+
+Each character's chibi standing picture (`art_source/characters/<id>/side_idle/idle_final.png`: the
+user's final set of five, 896x1200 on white) cut into 14 parts along its drawn outlines, the hidden areas
+painted in the same outline and flat colours (clipped to the picture's outline), by
+`art_source/characters/<id>/rig/make_rig.py` (see its README.txt). A third of the source size (Rookie 384
+px tall, Spark 377, Tanko 382, Flora 391, Tide 376), transparent, mipmapped at runtime; loaded from the
+PNG when not imported yet.
+
+| File | What |
+|---|---|
+| `head.png`, `torso.png`, `belt.png`, `seat.png` | the head (Rookie: cap, hair, face; Spark: the spiky hair, face; Tanko: the steel helmet with its chin strap and chin cup, face; Flora: the bandana with its flower and two knotted tails, hair, face; Tide: the whole bob, face), the shirt / tank top / sailor shirt (back edge, neck and the part under the belt painted), the belt (pouch ends under both fists painted), the trousers' seat (all painted, under the thighs) |
+| `n_upper.png`, `n_fore.png`, `n_fist.png` | the near arm (image left): upper arm (Tanko, Flora: with the shoulder pad; Flora: the elbow pad too; Tide: the sleeve), forearm (elbow cap painted), fist (wrist painted; Tide's are open hands) |
+| `f_upper.png`, `f_fore.png`, `f_fist.png` | the far arm: the picture's sliver over a painted sleeve / bare arm, its own fist |
+| `n_thigh.png`, `n_shin.png`, `f_thigh.png`, `f_shin.png` | the legs: thighs (hip caps, the hidden back / front painted; Tanko's, Flora's and Tide's knee pads ride them), shins with the boots (knee caps painted) |
+| `rig.json` | bones (rest joints, rig px, feet at 0,0), parts (bone, rest transform, draw order bottom first), points (soles, the gun's chest point, the outline points a body lying down rests on, the near eye), `gunUnder` (`n_fist`: the gun drawn right under it), optional tuning (`aimPath`, `fallDeg`, `headBackDeg`, `torsoBackDeg`) |
+| `run.json`, `run/run_<i>.png` (none yet) | the match run frames, written by `art_source/characters/make_run_frames.py <id>` from `art_source/characters/<id>/side_run_v2/sheet.png` (a 4 x 2 grid) or `frame_1.png` .. `frame_8.png`: keyed (white flooded from each cell's border), the tallest frame as tall as the rig, every frame's feet on the ground and its head over the standing head; `frames`, `xf` (image px -> rig px), `bob` (rig px the frame's head sits lower: the slung gun follows it), `fps` (12). No gun in the frames: the game draws the slung gun behind them. Without `run.json` walking shows the standing picture lifting with each step |
 
 ### characters/<id>/lobby/full.* (the full-body picture: `scenes/character/full_body.gd`, loaded by `ui/art.gd` `lobby_full()`)
 

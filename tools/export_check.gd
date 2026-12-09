@@ -20,13 +20,20 @@ func _initialize() -> void:
 		out.append("look %s: %s" % [id, _desc(Art.character_look(id))])
 		out.append("full %s: %s" % [id, _desc(Art.lobby_full(id))])
 		out.append("portrait %s: %s" % [id, _tex(Art.portrait(id))])
+		out.append("rig %s: %s" % [id, _rig(id)])
 	for kind in Art.GUN_TIERS:
 		for tier in Art.GUN_TIERS[kind]:
 			var g := Art.gun(kind, tier)
 			out.append("gun %s %s: %s ui=%s" % [kind, tier, _desc(g), _tex(Art.ui_gun_texture(g))])
+	for minion in Art.MINION_DIRS:
+		out.append("minion %s side: %s" % [minion, _desc(Art.boss_side(minion))])
+		out.append("minion %s points: %s" % [minion, _desc(Art.boss_points(minion))])
 	for boss in DirAccess.get_directories_at(Art.ROOT + "bosses"):
 		out.append("boss %s side: %s" % [boss, _desc(Art.boss_side(boss))])
 		out.append("boss %s skin: %s" % [boss, _desc(Art.boss_skin(boss))])
+		out.append("boss %s parts: %s" % [boss, _desc(Art.boss_parts(boss))])
+		out.append("boss %s turret: %s" % [boss, _desc(Art.boss_turret(boss))])
+		out.append("boss %s points: %s" % [boss, _desc(Art.boss_points(boss))])
 		for pic in ["portrait", "bust"]:
 			out.append("boss %s %s: %s" % [boss, pic, _tex(Art.boss_picture(boss, pic))])
 	var bgs: Array = [Art.BG_HOME, Art.BG_DEFAULT, Art.BG_PVP, Art.BG_RESULT, Art.boss_background("no_such_boss")]
@@ -78,3 +85,17 @@ func _tex(t: Variant) -> String:
 	if t is Texture2D and t.resource_path != "":
 		return t.resource_path
 	return "%s %s" % [t.get_class(), t.get_size()] if t is Texture2D else str(t)
+
+
+## The match's bone rig of a character (scenes/character/rig/char_rig.gd): none, or its parts and
+## size once set up.
+func _rig(id: String) -> String:
+	const CharRig := preload("res://scenes/character/rig/char_rig.gd")
+	if not CharRig.available(id):
+		return "none"
+	var r := CharRig.new()
+	r.character_id = id
+	var ok := r.setup()
+	var desc := "parts=%d h=%.1f tex=%s" % [r.model.parts.size(), r.height(), r.get_node("Figure/Parts/head").texture != null] if ok else "broken"
+	r.free()
+	return desc

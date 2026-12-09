@@ -13,4 +13,8 @@ Rồi chạy (trong thư mục battle-squad-game):
 Cấu hình: ../side_run/import.json, mục poses.stand (px của idle_v1.png):
   scale   0.91: mặt từ tai đến mũi rộng bằng ảnh chạy (117 / 130 px), dáng đứng cao bằng frame_1
   alignX  [193, 596.5]: giữa mặt trên giữa mặt của frame_1 (đầu không nhảy khi đứng <-> chạy <-> quỳ)
-Súng đeo sau lưng: scenes/character/poses/tide_carry.tscn (CarrySocket sau bình nước của idle_0.png).
+Súng đeo sau lưng trong trận: scenes/character/poses/tide_carry.tscn (khung xương chibi, ../rig/).
+
+idle_final.png: the user's final chibi picture, 2026-11-15 (896 x 1200, white backdrop, one set with the other
+four). In matches it is the standing picture: the bone rig is cut from it (../rig/make_rig.py). The older
+chibi picture idle_v2.png (made from idle_v2_ai_source.png by chibi_edit/) is no longer used.

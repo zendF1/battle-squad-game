@@ -59,7 +59,7 @@ extends Node2D
 ## Boss mode v3: the boss summons for free at the start of its turn (ShotResolved actionMode
 ## "summon", "Triệu hồi" under the boss bar; the turn is not resolved by it: its attack's
 ## ActionSelected and ShotResolved follow). Many beams at once (the witch's radial burst, the
-## robot's parallel sweep) and a map-wide rain (with the boss's storm over the screen) frame the
+## saucer's parallel sweep) and a map-wide rain (with the boss's storm over the screen) frame the
 ## whole map (SkillView.frames_map(): the camera zooms out, then back after the replay); a ground
 ## shockwave (Shockwave: the slam's explode, then explodes stepping out to both edges) is a ripple
 ## along the ground with a dust burst at each step (ShockwaveFx), the map framed too. UnitJumped
@@ -92,8 +92,9 @@ extends Node2D
 ## Lost turns and blind (063): a stunned / frozen unit's TurnStarted (skipped + skipAfter) shows a
 ## countdown, no text: a ring emptying with the seconds left over the unit (CountdownRing on its
 ## PlayerView) and, for my own, dead centre on the HUD under the turn banner (SkipCountdown; a
-## TurnStarted held back by a replay counts from its arrival). While I am blinded my own turn is
-## whited out (BlindOverlay on the screen layer, until my shot is answered); others see the
+## TurnStarted held back by a replay counts from its arrival). While I am blinded (round 2: from
+## the Bom mù flash until the end of my next own turn) my screen is whited out except a small clear
+## circle round my own unit, following it (BlindOverlay on the screen layer); others see the
 ## blindfold on my unit (StatusLook "blind"). The snowman (leapDetonateNextTurn false) leaps
 ## without the fuse warning. The summon is named as the boss's kit names it (summon.name).
 ## Boss mode v5 (063): the new ShotResolved events play on the replay's clock: airburst (Bom mù:
@@ -104,6 +105,11 @@ extends Node2D
 ## GroundCrackFx; a shard / thorn bursts on the member it hits), roll (the thrown boulder is a
 ## RollingBoulderView via boss_roll, then rolls along the path from where it lands) and pull (the
 ## member dragged along the path, RootDragFx along the ground, its state `to`).
+## Đĩa Bay Thép round 2 (its turret, BossBody): a boss shot turns the boss toward where its skill
+## leaves from (the events' turret pivot: a beam's from, the turret's first projectile) and plays a
+## turret plan on the replay's clock (_drive_turret(): TurretModel.cues(): onto each beam's target,
+## along each projectile it fires, then back to rest); a projectile the turret fires leaves from its
+## turned tip (ShotPlayer.muzzle).
 ## Gear effects (server contract docs/contracts/gear-effects.md, BattlePlayerState.gear): every
 ## shell of a weapon from +10 glows in its aura colour (ShotLook.bullet_aura()); a player in a
 ## 6-piece set stands in its set aura (PlayerView.set_set_aura()); my +16 weapon / gloves / boots
@@ -169,6 +175,7 @@ const BossResultModel := preload("res://match/boss/boss_result_model.gd")
 const BossResultScreen := preload("res://match/boss/boss_result_screen.gd")
 const StatusGlyph := preload("res://match/views/status_glyph.gd")
 const StatusBurst := preload("res://match/views/status_burst.gd")
+const ScreenFixed := preload("res://match/views/screen_fixed.gd")
 const PopFx := preload("res://match/boss/pop_fx.gd")
 const BlastEvents := preload("res://match/boss/blast_events.gd")
 const BlastFx := preload("res://match/boss/blast_fx.gd")
@@ -180,6 +187,7 @@ const ShockwaveFx := preload("res://match/boss/shockwave_fx.gd")
 const JumpModel := preload("res://match/boss/jump_model.gd")
 const LeapWarning := preload("res://match/boss/leap_warning.gd")
 const UnitShell := preload("res://match/views/unit_shell.gd")
+const TurretModel := preload("res://match/boss/turret_model.gd")
 const UnitImpact := preload("res://match/views/unit_impact.gd")
 const EquipmentModel := preload("res://screens/home/equipment_model.gd")
 const LobbyUi := preload("res://ui/lobby_ui.gd")
@@ -335,6 +343,7 @@ var _armor_tagged := false # the "Giáp đá" tag was shown on this armour's fir
 var _drain := {} # the replayed shot drains: {until: s the life flows until}
 
 var _hold_dir := 0
+var _keys_held := {} # move dir (-1 / 1) -> true while a key / gamepad direction for it is down (_input)
 var _action_at := -10_000_000 # Time.get_ticks_usec() when my last Move/Shoot/EndTurn/UseItem was sent
 
 
@@ -398,8 +407,7 @@ func _ready() -> void:
 	_shot_player.event_due.connect(_on_shot_event)
 	_shot_player.fired.connect(_on_shot_fired)
 	_shot_player.finished.connect(_on_shot_finished)
-	_hud.move_pressed.connect(func(dir: int) -> void: _hold_dir = dir)
-	_hud.move_released.connect(func() -> void: _hold_dir = 0)
+	_connect_moves()
 	_hud.skill_pressed.connect(_on_skill_pressed)
 	_hud.item_pressed.connect(_on_item_pressed)
 	_hud.awaken_pressed.connect(_on_awaken_pressed)
@@ -440,6 +448,57 @@ func _notification(what: int) -> void:
 				n.free()
 
 
+## The on-screen arrows hold a move while pressed (the keys: _input()).
+func _connect_moves() -> void:
+	_hud.move_pressed.connect(func(dir: int) -> void: _hold_dir = dir)
+	_hud.move_released.connect(func() -> void: _hold_dir = 0)
+
+
+## The move keys: the arrows, A / D and a gamepad's left / right (ui_left / ui_right) hold a move
+## like the on-screen arrows (read before the GUI, which would move the focus with them); not
+## while a text field (the chat) has the focus.
+func _input(event: InputEvent) -> void:
+	var held := _move_keys(event)
+	if held.is_empty() or _ended or _typing():
+		return
+	var vp := get_viewport()
+	if vp != null:
+		vp.set_input_as_handled()
+	for dir in held:
+		if held[dir]:
+			if not _keys_held.has(dir):
+				_hold_dir = dir # a new press (a key's repeat or a stick's drift is not one)
+			_keys_held[dir] = true
+		elif _keys_held.has(dir):
+			_keys_held.erase(dir)
+			if _hold_dir == dir:
+				_hold_dir = -dir if _keys_held.has(-dir) else 0
+
+
+## What a move key / gamepad event says: {dir (-1 / 1): down}; {} when it is none. A key's repeat
+## says it is still down; a stick's left-right axis sets both sides (past the action's deadzone).
+static func _move_keys(event: InputEvent) -> Dictionary:
+	if event is InputEventJoypadMotion and event.axis == JOY_AXIS_LEFT_X:
+		var dz := InputMap.action_get_deadzone("ui_left") if InputMap.has_action("ui_left") else 0.5
+		return {-1: event.axis_value <= -dz, 1: event.axis_value >= dz}
+	var dir := 0
+	if event is InputEventKey and (event.physical_keycode == KEY_A or event.physical_keycode == KEY_D):
+		dir = -1 if event.physical_keycode == KEY_A else 1
+	elif event.is_action("ui_left", true):
+		dir = -1
+	elif event.is_action("ui_right", true):
+		dir = 1
+	if dir == 0 or event is InputEventJoypadMotion:
+		return {}
+	return {dir: event.is_pressed()}
+
+
+func _typing() -> bool:
+	var vp := get_viewport()
+	var f := vp.gui_get_focus_owner() if vp != null else null
+	return f is LineEdit or f is TextEdit
+
+
 func _process(delta: float) -> void:
 	_track_camera(delta)
 	_step_countdown(delta)
@@ -467,12 +526,22 @@ func _process(delta: float) -> void:
 			_refresh_controls()
 			if _armed == WEAPON:
 				_hold_badge(_me, {}) # a no-aim skill's badge shown at the tap: never answered
+	_step_my_walk(delta)
+
+
+## My walk this frame: a held move (an on-screen arrow, an arrow / A / D key, a gamepad's left)
+## extends MoveSync's prediction, its Moves go out, the view follows it.
+func _step_my_walk(delta: float) -> void:
 	# Once the shot is answered the server takes no Moves until TurnStarted: sending one (e.g.
 	# a walk after SHOT_ACK_TIMEOUT gave control back, then a late ShotResolved) would only
 	# lose it and send Reconnect in the middle of the replay.
+	var holding := _hold_dir != 0 and _is_my_turn() and not _commit_sent and not _turn_resolved \
+		and _can_act() and not _is_rooted()
+	if _views.has(_me):
+		_views[_me].hold_walk(holding) # let go: the run stops at once, the last px eased in standing
 	if not _is_my_turn() or _commit_sent or _turn_resolved:
 		return
-	if _hold_dir != 0 and _can_act() and not _is_rooted():
+	if holding:
 		_moves.hold(_hold_dir, delta)
 	# Runs while a Shoot/EndTurn waits too, so the rest of the walk (and a re-send of an
 	# unanswered Move) still goes out before it; _commit_action waits for them.
@@ -900,6 +969,7 @@ func _apply(event: String, data: Variant) -> void:
 			var lead_in := _show_shooting(shooter, timeline)
 			_cast_shards(shooter, timeline)
 			_play_boss_action(shooter, timeline)
+			_drive_turret(shooter, timeline)
 			_focus.clear()
 			_cam.start_shot()
 			var area: Vector2 = _skill_view.frame_size() if _skill_view != null else Vector2.ZERO
@@ -2055,7 +2125,8 @@ func _path_walk(e: Dictionary) -> void:
 
 
 ## The crab's claw grabs (pincer {playerId: the crab, targetId, position: the target's body
-## centre}): the claw snaps shut on the target from the crab's side, the target jolts.
+## centre}): the claw snaps shut on the target from the crab's side, the target jolts (a crab drawn
+## from frames snaps its own pincer, its animation's peak on this event; the grab's clamp on the target).
 func _pincer(e: Dictionary) -> void:
 	var target := str(e.get("targetId", ""))
 	var at := Vector2.INF
@@ -2069,7 +2140,8 @@ func _pincer(e: Dictionary) -> void:
 	var side := 1.0 if crab == null or crab.position.x >= at.x else -1.0
 	if crab != null:
 		crab.face(-side)
-	var fx := PincerFx.new(side)
+	var drawn: bool = crab != null and crab.has_method("figure") and crab.figure().has_method("has_frames") and crab.figure().has_frames()
+	var fx := PincerFx.new(side, drawn) # a drawn crab's own pincer snaps (BossAnim): no code claw
 	fx.position = at
 	_fx_layer.add_child(fx)
 	if _views.has(target):
@@ -2122,7 +2194,8 @@ func _roll(e: Dictionary) -> void:
 
 
 ## The tree's roots drag a member (pull {playerId, from, to, duration, path}): roots burst under
-## it and haul it along the ground toward the tree on the replay's clock; its position is `to`.
+## it and haul it along the ground toward the tree on the replay's clock (joined to the tree's drawn
+## root when the drag ends near it, RootDragFx.tree); its position is `to`.
 func _pull(e: Dictionary) -> void:
 	var id := str(e.get("playerId", ""))
 	if e.get("to") is Dictionary:
@@ -2135,7 +2208,9 @@ func _pull(e: Dictionary) -> void:
 	burst.position = from
 	_fx_layer.add_child(burst)
 	var m = _moves_fx.add(view, e)
-	_mark_view.add_child(RootDragFx.new(m.points, view, m.duration))
+	var roots := RootDragFx.new(m.points, view, m.duration)
+	roots.tree = _views.get(_boss.player_id) # its ground root runs into the tree's drawn one when near
+	_mark_view.add_child(roots)
 	_hold_focus({"view": view}, m.duration + CameraModel.HOLD_SEC)
 	_cam.shake(16.0)
 
@@ -2264,6 +2339,9 @@ func _start_shockwave(timeline) -> bool:
 		return false
 	_wave_fx = ShockwaveFx.new()
 	_wave_fx.setup(wave, _mask, BossArt.accent(BossArt.art_of(_boss.boss_id)))
+	var boss = _views.get(_boss.player_id)
+	if boss != null and boss.has_method("figure"):
+		_wave_fx.slammer = boss.figure() # its ring opens where the drawn claw hits (Cua Dung Nham)
 	_fx_layer.add_child(_wave_fx)
 	return true
 
@@ -2338,6 +2416,42 @@ func _play_boss_action(shooter: String, timeline) -> void:
 		launches.append(timeline.launch_time(i))
 	view.figure().play_action(BossAnim.action_for(timeline.action_mode, timeline.skill_id, GameData.boss_skill(boss_id, timeline.skill_id),
 		timeline.events, launches))
+
+
+## A boss with a turret (BossBody.has_turret(): Đĩa Bay Thép) faces the side its skill leaves from
+## (the server's pivot is on the side it faces: a beam's from, a projectile's first point from the
+## turret), then plays its turret plan; the turret's projectiles leave from its turned tip.
+func _drive_turret(shooter: String, timeline) -> void:
+	var view = _views.get(shooter)
+	if view == null or not view.is_boss() or not view.figure().has_method("has_turret") or not view.figure().has_turret():
+		return
+	var fig = view.figure()
+	var origin = null
+	for e in timeline.events:
+		if e is Dictionary and str(e.get("type", "")) == "beam" and e.get("from") is Dictionary:
+			origin = _vec(e["from"])
+			break
+	var near := []
+	for i in timeline.projectiles.size():
+		var start: Vector2 = timeline.sample(i, timeline.launch_time(i))
+		if start.distance_to(view.position) <= view.figure().height * 0.8: # from the craft, not from the sky
+			near.append(i)
+			if origin == null:
+				origin = start
+	if origin is Vector2 and absf(origin.x - view.position.x) > 1.0:
+		view.face(signf(origin.x - view.position.x))
+	var shots: Array = []
+	for i in near:
+		if TurretModel.SKY_KINDS.has(timeline.kind(i)):
+			continue
+		var start: Vector2 = timeline.sample(i, timeline.launch_time(i))
+		var dir: Vector2 = timeline.sample(i, timeline.launch_time(i) + 0.05) - start
+		shots.append({"t": timeline.launch_time(i), "from": start, "dir": dir})
+	var plan := TurretModel.cues(timeline.events, shots)
+	fig.play_turret(plan)
+	if not shots.is_empty():
+		var s0: Dictionary = shots[0]
+		_shot_player.muzzle = _fx_layer.to_local(fig.tip_toward(Vector2(s0["from"]) + Vector2(s0["dir"]).normalized() * 400.0))
 
 
 ## A summon's minions appear farther apart than the view is wide.
@@ -2460,7 +2574,7 @@ func _start_countdown(data: Dictionary) -> void:
 		_unit_ring.radius = UNIT_RING_RADIUS * clampf(view.body_size, 1.0, 1.6) if "body_size" in view else UNIT_RING_RADIUS
 		_unit_ring.position = view.overhead_point(_unit_ring.radius)
 		_unit_ring.z_index = 5
-		view.add_child(_unit_ring)
+		(view.overhead() if view.has_method("overhead") else view).add_child(_unit_ring)
 	_show_countdown()
 
 
@@ -2494,11 +2608,18 @@ func countdown_state() -> Dictionary:
 		"unit_ring": _unit_ring != null and is_instance_valid(_unit_ring) and _unit_ring.visible}
 
 
-## My blind white-out: on while BlindOverlay.wanted() (my turn, blinded, before my shot is answered).
+## My blind white-out: on while BlindOverlay.wanted() (alive and blinded), its clear circle on my unit.
 func _refresh_blind(delta: float) -> void:
 	if _blind == null:
 		return
-	_blind.set_on(BlindOverlay.wanted(_is_my_turn(), _players.get(_me, {}).get("statusEffects"), _turn_resolved))
+	var me: Dictionary = _players.get(_me, {})
+	_blind.set_on(BlindOverlay.wanted(not _ended and bool(me.get("isAlive", false)), me.get("statusEffects")))
+	var view = _views.get(_me)
+	if view != null and is_instance_valid(view):
+		# on screen: through the camera (outside the tree, tests: the world transform)
+		var xf: Transform2D = view.get_global_transform_with_canvas() if view.is_inside_tree() else view.get_global_transform()
+		var c := BlindOverlay.clear_circle(xf, view.head_lift() - 10.0)
+		_blind.set_clear(c["centre"], c["radius"])
 	_blind.step(delta)
 
 
@@ -2546,7 +2667,7 @@ func _tally(id: String, amount: int, critical: bool, element_effect: String = ""
 	if not _has_tally(id):
 		var t := DamageTally.new()
 		t.follow = _views[id]
-		_fx_layer.add_child(t)
+		_hold_over(id, t, true)
 		_tallies[id] = t
 	_tallies[id].add(amount, critical, element_effect)
 
@@ -2574,7 +2695,16 @@ func _status_burst(id: String, effect_id: String, offset: Vector2 = Vector2.ZERO
 		return
 	var b: Control = StatusBurst.make(effect_id, GameData.status_skips_turn(effect_id))
 	b.position = _views[id].position + Vector2(0, -150) + offset
-	_fx_layer.add_child(b)
+	_hold_over(id, b)
+
+
+## Adds a popup over player id to the FX layer at one screen size at every zoom (ScreenFixed),
+## round the top of its art (where its name and HP bar keep their size too); follow: the pivot
+## moves with the player (a running number).
+func _hold_over(id: String, node: CanvasItem, follow: bool = false) -> void:
+	var v: Node2D = _views[id]
+	var anchor: Vector2 = v.overhead_anchor() if v.has_method("overhead_anchor") else Vector2(0, -PlayerView.ART_TOP)
+	ScreenFixed.hold(_fx_layer, node, v.position + anchor, v if follow else null, anchor)
 
 
 func _popup(id: String, text: String, color: Color, offset: Vector2 = Vector2.ZERO, st: Dictionary = {}) -> void:
@@ -2590,7 +2720,7 @@ func _popup(id: String, text: String, color: Color, offset: Vector2 = Vector2.ZE
 	var n: int = int(last[1]) + 1 if now - int(last[0]) < DamagePopup.STACK_MS else 0
 	_popup_row[id] = [now, n]
 	label.position = _views[id].position + Vector2(0, -140) + offset + DamagePopup.stagger(n)
-	_fx_layer.add_child(label)
+	_hold_over(id, label)
 
 
 # ── Visual only (no game state) ──────────────────────────────────────────────

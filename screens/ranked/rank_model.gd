@@ -86,7 +86,7 @@ static func of_points(points: int) -> Array:
 		if _num(e.get("minPoints"), 0) <= points:
 			g = e
 	var divisions := maxi(_num(g.get("divisions"), 1), 1)
-	var per := GameData.division_points()
+	var per := GameData.division_points(str(g.get("grade", "")))
 	var division := 1
 	if per > 0:
 		division = clampi(divisions - floori(float(points - _num(g.get("minPoints"), 0)) / per), 1, divisions)
@@ -100,7 +100,7 @@ static func division_start(rank: Array) -> int:
 		return -1
 	var divisions := maxi(GameData.grade_divisions(grade), 1)
 	var division := clampi(int(rank[1]), 1, divisions)
-	return GameData.grade_min_points(grade) + (divisions - division) * GameData.division_points()
+	return GameData.grade_min_points(grade) + (divisions - division) * GameData.division_points(grade)
 
 
 ## Past the ladder: at the ladder top's last division (Đại tá 1) or a general; the points keep
@@ -117,7 +117,7 @@ static func progress(points: int, rank: Array) -> float:
 	if at_top(rank):
 		return 1.0
 	var start := division_start(rank)
-	var per := GameData.division_points()
+	var per := GameData.division_points(str(rank[0]))
 	if start < 0 or per <= 0:
 		return 0.0
 	return clampf(float(points - start) / per, 0.0, 1.0)
@@ -128,7 +128,7 @@ static func progress_text(points: int, rank: Array) -> String:
 	if at_top(rank):
 		return ""
 	var start := division_start(rank)
-	var per := GameData.division_points()
+	var per := GameData.division_points(str(rank[0]))
 	if start < 0 or per <= 0:
 		return ""
 	return "%s/%s" % [Fmt.thousands(clampi(points - start, 0, per)), Fmt.thousands(per)]

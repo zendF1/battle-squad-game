@@ -994,9 +994,15 @@ static func grade_general(grade_id: String) -> bool:
 	return _b(grade(grade_id), "general")
 
 
-## The points of one division (100).
-static func division_points() -> int:
-	return _i(grades(), "divisionPoints")
+## The resolved width for one grade. Old servers omit per-grade width: inherit the root.
+## An explicit zero (generals) or invalid width stays zero; never divide by it.
+## Without an id, return the legacy root width for callers that explicitly need it.
+static func division_points(grade_id: String = "") -> int:
+	if grade_id != "":
+		var entry := grade(grade_id)
+		if entry.has("divisionPoints"):
+			return maxi(_i(entry, "divisionPoints"), 0)
+	return maxi(_i(grades(), "divisionPoints"), 0)
 
 
 ## The highest grade reached by playing ("dai_ta").

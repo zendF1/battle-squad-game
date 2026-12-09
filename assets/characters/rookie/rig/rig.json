@@ -1,0 +1,405 @@
+{
+ "source": "art_source/characters/rookie/rig/make_rig.py",
+ "note": "rig px = source px / 3, feet at (0, 0); parts bottom first; xf = the part's rest transform (image px -> rig px, Transform2D columns x, y, origin)",
+ "height": 383.7,
+ "bones": [
+  {
+   "name": "hips",
+   "parent": "",
+   "pos": [
+    0.0,
+    -101.33
+   ]
+  },
+  {
+   "name": "torso",
+   "parent": "hips",
+   "pos": [
+    0.0,
+    -108.0
+   ]
+  },
+  {
+   "name": "head",
+   "parent": "torso",
+   "pos": [
+    4.0,
+    -183.33
+   ]
+  },
+  {
+   "name": "f_shoulder",
+   "parent": "torso",
+   "pos": [
+    32.67,
+    -168.0
+   ]
+  },
+  {
+   "name": "f_elbow",
+   "parent": "f_shoulder",
+   "pos": [
+    44.0,
+    -131.33
+   ]
+  },
+  {
+   "name": "f_hand",
+   "parent": "f_elbow",
+   "pos": [
+    52.0,
+    -103.33
+   ]
+  },
+  {
+   "name": "n_shoulder",
+   "parent": "torso",
+   "pos": [
+    -54.0,
+    -169.33
+   ]
+  },
+  {
+   "name": "n_elbow",
+   "parent": "n_shoulder",
+   "pos": [
+    -59.33,
+    -130.67
+   ]
+  },
+  {
+   "name": "n_hand",
+   "parent": "n_elbow",
+   "pos": [
+    -54.67,
+    -96.67
+   ]
+  },
+  {
+   "name": "f_hip",
+   "parent": "hips",
+   "pos": [
+    27.33,
+    -94.67
+   ]
+  },
+  {
+   "name": "f_knee",
+   "parent": "f_hip",
+   "pos": [
+    34.0,
+    -62.0
+   ]
+  },
+  {
+   "name": "f_ankle",
+   "parent": "f_knee",
+   "pos": [
+    30.67,
+    -28.0
+   ]
+  },
+  {
+   "name": "n_hip",
+   "parent": "hips",
+   "pos": [
+    -29.33,
+    -94.67
+   ]
+  },
+  {
+   "name": "n_knee",
+   "parent": "n_hip",
+   "pos": [
+    -24.0,
+    -58.67
+   ]
+  },
+  {
+   "name": "n_ankle",
+   "parent": "n_knee",
+   "pos": [
+    -30.0,
+    -21.33
+   ]
+  }
+ ],
+ "parts": [
+  {
+   "name": "f_fore",
+   "png": "f_fore.png",
+   "bone": "f_elbow",
+   "xf": [
+    1.0,
+    0.0,
+    0.0,
+    1.0,
+    35.0,
+    -139.0
+   ]
+  },
+  {
+   "name": "f_upper",
+   "png": "f_upper.png",
+   "bone": "f_shoulder",
+   "xf": [
+    1.0,
+    0.0,
+    0.0,
+    1.0,
+    27.0,
+    -182.0
+   ]
+  },
+  {
+   "name": "seat",
+   "png": "seat.png",
+   "bone": "hips",
+   "xf": [
+    1.0,
+    0.0,
+    0.0,
+    1.0,
+    -43.0,
+    -108.0
+   ]
+  },
+  {
+   "name": "f_shin",
+   "png": "f_shin.png",
+   "bone": "f_knee",
+   "xf": [
+    1.0,
+    0.0,
+    0.0,
+    1.0,
+    0.0,
+    -71.0
+   ]
+  },
+  {
+   "name": "f_thigh",
+   "png": "f_thigh.png",
+   "bone": "f_hip",
+   "xf": [
+    1.0,
+    0.0,
+    0.0,
+    1.0,
+    -6.0,
+    -103.0
+   ]
+  },
+  {
+   "name": "n_shin",
+   "png": "n_shin.png",
+   "bone": "n_knee",
+   "xf": [
+    1.0,
+    0.0,
+    0.0,
+    1.0,
+    -54.0,
+    -68.0
+   ]
+  },
+  {
+   "name": "n_thigh",
+   "png": "n_thigh.png",
+   "bone": "n_hip",
+   "xf": [
+    1.0,
+    0.0,
+    0.0,
+    1.0,
+    -53.0,
+    -103.0
+   ]
+  },
+  {
+   "name": "torso",
+   "png": "torso.png",
+   "bone": "torso",
+   "xf": [
+    1.0,
+    0.0,
+    0.0,
+    1.0,
+    -69.0,
+    -209.0
+   ]
+  },
+  {
+   "name": "belt",
+   "png": "belt.png",
+   "bone": "hips",
+   "xf": [
+    1.0,
+    0.0,
+    0.0,
+    1.0,
+    -47.0,
+    -127.0
+   ]
+  },
+  {
+   "name": "head",
+   "png": "head.png",
+   "bone": "head",
+   "xf": [
+    1.0,
+    0.0,
+    0.0,
+    1.0,
+    -131.0,
+    -386.0
+   ]
+  },
+  {
+   "name": "f_fist",
+   "png": "f_fist.png",
+   "bone": "f_hand",
+   "xf": [
+    1.0,
+    0.0,
+    0.0,
+    1.0,
+    35.0,
+    -111.0
+   ]
+  },
+  {
+   "name": "n_fist",
+   "png": "n_fist.png",
+   "bone": "n_hand",
+   "xf": [
+    1.0,
+    0.0,
+    0.0,
+    1.0,
+    -77.0,
+    -106.0
+   ]
+  },
+  {
+   "name": "n_fore",
+   "png": "n_fore.png",
+   "bone": "n_elbow",
+   "xf": [
+    1.0,
+    0.0,
+    0.0,
+    1.0,
+    -81.0,
+    -138.0
+   ]
+  },
+  {
+   "name": "n_upper",
+   "png": "n_upper.png",
+   "bone": "n_shoulder",
+   "xf": [
+    1.0,
+    0.0,
+    0.0,
+    1.0,
+    -79.0,
+    -192.0
+   ]
+  }
+ ],
+ "points": {
+  "n_sole": [
+   -30.0,
+   0.0
+  ],
+  "f_sole": [
+   30.67,
+   -10.0
+  ],
+  "chest": [
+   6.67,
+   -152.0
+  ],
+  "head_back": [
+   -128.67,
+   -258.67
+  ],
+  "cap_back": [
+   -97.33,
+   -349.33
+  ],
+  "cap_top": [
+   -51.33,
+   -382.67
+  ],
+  "back": [
+   -66.0,
+   -145.33
+  ],
+  "eye": [
+   12.67,
+   -254.67
+  ]
+ },
+ "gunUnder": "n_fist",
+ "fallDeg": -75.0,
+ "aimPath": [
+  [
+   -30.0,
+   5.0,
+   5.0,
+   -12.0,
+   51.0,
+   0.0
+  ],
+  [
+   0.0,
+   5.0,
+   0.0,
+   -14.0,
+   56.0,
+   0.0
+  ],
+  [
+   30.0,
+   9.0,
+   -2.0,
+   -15.0,
+   50.0,
+   18.0
+  ],
+  [
+   45.0,
+   12.0,
+   -2.0,
+   -16.0,
+   46.0,
+   36.0
+  ],
+  [
+   60.0,
+   9.0,
+   -5.0,
+   -16.0,
+   37.0,
+   55.0
+  ],
+  [
+   80.0,
+   7.0,
+   -5.0,
+   -19.0,
+   19.0,
+   81.0
+  ],
+  [
+   90.0,
+   5.0,
+   -5.0,
+   -19.0,
+   12.0,
+   105.0
+  ]
+ ]
+}

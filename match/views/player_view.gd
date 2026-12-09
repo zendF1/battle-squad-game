@@ -1,17 +1,22 @@
 extends Node2D
 ## One player, drawn at its feet (server Position is the first solid pixel under the feet): a
-## team ring, the character (scenes/character/character.tscn: its art and animations) holding the
+## team ring, the character (scenes/character/character.tscn: its art and animations; Rookie its
+## chibi bone rig, character.gd match_rig) holding the
 ## gun of the weapon it brought (weaponItemId → EquipmentModel.gun()), the HP bar, the name (its
 ## element's badge before it: GameData.unit_element(), ui/element_badge.gd), above it the small plate of the title it wears (the payload's "title", TitleModel; none for
 ## bots: nothing drawn, no gap) and above that the markers of its armed shot modifiers
-## (match/status_effects.gd); the turn arrow rises over the plate too. Its status effects are drawn
+## (match/status_effects.gd); the turn arrow rises over the plate too. All of that (overhead(), a
+## ScreenFixed round the art's top: match/views/screen_fixed.gd) keeps one screen size at every
+## camera zoom; the figure, its ring and the effects on its body zoom with the world. Its status effects are drawn
 ## on the body, no icons beside the HP bar (match/views/status_fx.gd, StatusLook: ice crystals,
 ## flames, a web, earth and stone round the feet, stars round the head, a buff's aura; scaled to the body, the
 ## boss's and minions' too); the shield shows on the HP bar as a light-blue segment after
 ## the HP (the bar then spans HP + shield when they pass the max HP), and as a bubble round the body
 ## (match/views/shield_ball.gd: it pops in when a shield comes up, breathes, pops out when it
 ## breaks; set_shield_tint(): the caster's gun tier colour). The boss has its own (set_shielded()).
-## Walking is read from the position changes (prediction or tweens), so callers only move it.
+## Walking (the run) is read from the walk while one draws the body (WalkPath.striding(): stops the
+## moment it eases into its end; a local follow_walk() only while hold_walk() says the move button
+## is down), else from the position changes (a tween, a flight), so callers only move it.
 ## A walk is drawn by `walk` (match/move/walk_path.gd: along the surface, a ledge drop as a fall,
 ## a correction eased out): follow_walk() for the local prediction, walk_to() for a PlayerMoved;
 ## move_to() (a tween: a shot's fall, knockback, teleport) takes over from it. Below the map's
@@ -63,6 +68,7 @@ const GameData := preload("res://autoload/game_data_model.gd")
 const FlightModel := preload("res://match/boss/flight_model.gd")
 const JumpModel := preload("res://match/boss/jump_model.gd")
 const ShieldBall := preload("res://match/views/shield_ball.gd")
+const ScreenFixed := preload("res://match/views/screen_fixed.gd")
 const ElementBadge := preload("res://ui/element_badge.gd")
 const SetAura := preload("res://scenes/character/set_aura.gd")
 const GradeBadge := preload("res://screens/ranked/grade_badge.gd")
@@ -78,7 +84,7 @@ const ENEMY := Color(1.0, 0.35, 0.3)
 const HP_BAR_WIDTH := 50.0
 const SHIELD_COLOR := Color(0.62, 0.9, 1.0)
 const ART_TOP := 56.0 # px above the feet the art reaches (at least; a taller side view raises it)
-const WALK_HOLD := 0.12 # s a walk animation lasts after the last x change
+const WALK_HOLD := 0.12 # s a walk animation lasts after a tween's / flight's last x change
 const TITLE_H := 34.0 # the title plate over the name
 const TITLE_FONT := 14
 const TITLE_MAX_W := 220.0
@@ -113,6 +119,7 @@ var element_id := ""
 var _rank_badge: Control # GradeBadge after the name (the player's rankBadge); null without one
 var _title: TitlePlate
 var _title_rise := 0.0 # px the status markers and the turn arrow sit higher for the plate
+var _overhead: Node2D # ScreenFixed: the name, badges, title plate, markers, use badge (the HP bar, turn arrow drawn the same way)
 var _sprite: Node2D # scenes/character/character.gd
 var _ring: Node2D
 var _aura: EnergyAura
@@ -122,6 +129,8 @@ var _active := false
 var _dead := false
 var _last_x := 0.0
 var _walk_left := 0.0
+var _following := false # the walk under way is a follow_walk() (the local prediction)
+var _walk_held := false # hold_walk(): the local player's move button is down
 var _t := 0.0
 var _art_top := ART_TOP
 var _sweep := {} # aim_sweep(): {t, duration, angle, wobble}; {} when none
@@ -176,6 +185,7 @@ func setup(p: Dictionary, me: bool, my_team: int = -1) -> void:
 	else:
 		_sprite = CharacterScene.instantiate()
 		_sprite.scale = Vector2.ONE * (ART_SCALE / Art.PX_PER_UNIT)
+		_sprite.match_rig = true # Rookie: its chibi bone rig in the match (character.gd match_rig)
 	_base_scale = _sprite.scale
 	_sprite.show_behind_parent = true
 	_sprite.holster = true # drawn (kneeling) to shoot
@@ -198,21 +208,26 @@ func setup(p: Dictionary, me: bool, my_team: int = -1) -> void:
 	_bubble.radius = maxf(BODY.x * maxf(body_size, 1.0), fig_h) * 0.5 + BUBBLE_MARGIN
 	add_child(_bubble)
 
+	_overhead = ScreenFixed.new()
+	_overhead.name = "Overhead"
+	_overhead.pivot = overhead_anchor()
+	_overhead.rescaled.connect(queue_redraw)
+	add_child(_overhead)
 	_name = LobbyUi.text(str(p.get("displayName", "")), 26 if is_boss() else 20, color.lightened(0.55) if not me else LobbyUi.GOLD, true)
 	_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_name.size = Vector2(200, 26)
 	_name.position = Vector2(-100, -_art_top - 40)
-	add_child(_name)
+	_overhead.add_child(_name)
 	element_id = GameData.unit_element(p)
 	_element = ElementBadge.make(element_id, ELEMENT_PX_BOSS if is_boss() else ELEMENT_PX)
 	_element.name = "ElementBadge"
 	_element.visible = element_id != ""
-	add_child(_element)
+	_overhead.add_child(_element)
 	var badge := RankModel.badge_of(p) if role == "" else ""
 	if badge != "":
 		_rank_badge = GradeBadge.make(badge, 0, RANK_BADGE_PX)
 		_rank_badge.name = "RankBadge"
-		add_child(_rank_badge)
+		_overhead.add_child(_rank_badge)
 	_place_element()
 	_title = TitlePlate.new()
 	_title.plate_height = TITLE_H
@@ -221,7 +236,7 @@ func setup(p: Dictionary, me: bool, my_team: int = -1) -> void:
 	_title.size = Vector2(TITLE_MAX_W + 20, TITLE_H)
 	_title.position = Vector2(-(TITLE_MAX_W + 20) / 2, -_art_top - 40 - TITLE_H + 3)
 	_title.set_title(TitleModel.from_player(p))
-	add_child(_title)
+	_overhead.add_child(_title)
 	_title_rise = TITLE_H - 3 if _title.has_title() else 0.0
 	_status = Label.new()
 	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -230,9 +245,9 @@ func setup(p: Dictionary, me: bool, my_team: int = -1) -> void:
 	_status.add_theme_color_override("font_color", Color(0.75, 0.9, 1))
 	_status.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
 	_status.add_theme_constant_override("outline_size", 4)
-	add_child(_status)
+	_overhead.add_child(_status)
 	_badge = UseBadge.new()
-	add_child(_badge)
+	_overhead.add_child(_badge)
 	set_status(p.get("statusEffects"))
 	set_hp(int(p.get("hp", 0)), int(p.get("maxHp", 1)))
 	set_shield(int(p.get("shield", 0)) if (p.get("shield") is int or p.get("shield") is float) else 0, false)
@@ -333,10 +348,23 @@ func heart_position() -> Vector2:
 	return body_centre()
 
 
-## Where a thing hovering over the unit is centred (local px, origin at the feet): `radius` px
+## Where a thing hovering over the unit is centred (overhead() px, origin at the feet): `radius` px
 ## clear above the turn arrow and the status markers (a lost turn's countdown ring).
 func overhead_point(radius: float) -> Vector2:
 	return Vector2(0, -_art_top - 64.0 - _title_rise - radius - 6.0)
+
+
+## The node holding what is drawn over the unit (name, badges, title plate, markers, the use
+## badge; a ScreenFixed): a thing hovering there (overhead_point()) goes in it to keep one screen
+## size too.
+func overhead() -> Node2D:
+	return _overhead
+
+
+## The point (local px, origin at the feet) the overhead keeps its screen size round: the art's
+## top. A popup over the unit (match_screen) is held round it too.
+func overhead_anchor() -> Vector2:
+	return Vector2(0, -_art_top)
 
 
 ## A cosmetic hop of the figure (px up, s): an eruption's hit throws it up a little and it lands.
@@ -378,6 +406,7 @@ func figure() -> Node2D:
 func _process(delta: float) -> void:
 	_t += delta
 	var landing := _land_since >= 0.0 # a jump's landing squash under way (not one starting this frame)
+	var walked := false # this frame's position is the walk's (WalkPath)
 	if _flight != null:
 		position = _flight.step(delta)
 		if "lean" in _sprite:
@@ -388,6 +417,7 @@ func _process(delta: float) -> void:
 			_end_flight() # a jump's landing squash starts with the next frame
 	elif walk.active():
 		position = walk.step(delta)
+		walked = true
 	if landing and _land_since >= 0.0:
 		_land_since += delta
 		_sprite.scale = _base_scale * JumpModel.land_scale(_land_since)
@@ -405,13 +435,16 @@ func _process(delta: float) -> void:
 	var dx := position.x - _last_x
 	_last_x = position.x
 	if absf(dx) > 0.01:
-		_walk_left = WALK_HOLD
 		_sprite.face(dx)
+	if walked: # the walk says when it strides: its last steps easing in, a correction, a let-go button stand
+		_walk_left = WALK_HOLD if _striding() else 0.0
+	elif absf(dx) > 0.01:
+		_walk_left = WALK_HOLD # a tween (knockback, a shot's fall) or a flight moved it
+	else:
+		_walk_left = maxf(0.0, _walk_left - delta)
 	if _fx != null and _fx.facing != float(_sprite.facing):
 		_fx.facing = float(_sprite.facing)
 		_fx.queue_redraw()
-	else:
-		_walk_left = maxf(0.0, _walk_left - delta)
 	_sprite.set_walking(_walk_left > 0.0 and not _dead)
 	if not _sweep.is_empty():
 		_sweep["t"] = float(_sweep["t"]) + delta
@@ -837,13 +870,31 @@ func vanished() -> bool:
 ## The local player's walk: target is MoveSync's predicted position (see WalkPath.follow).
 func follow_walk(target: Vector2) -> void:
 	_take_walk()
+	_following = true
 	walk.follow(target)
+
+
+## The local player's move button is down (on) or let go: a follow_walk() strides only while it
+## is down. Let go, the rest of the walk eases in at once (WalkPath.settle()), standing.
+func hold_walk(on: bool) -> void:
+	if on == _walk_held:
+		return
+	_walk_held = on
+	if not on:
+		walk.settle()
 
 
 ## Another player's walk to the server's target, drawn within max_sec (WalkPath.walk).
 func walk_to(target: Vector2, max_sec: float) -> void:
 	_take_walk()
+	_following = false
 	walk.walk(target, max_sec)
+
+
+## The walk under way is drawn striding (the run): it does (WalkPath.striding()), and a local
+## follow_walk() only while the move button is down.
+func _striding() -> bool:
+	return walk.striding() and (_walk_held or not _following)
 
 
 ## True while the walk under way falls out of the bottom of the map and is still drawn.
@@ -898,6 +949,8 @@ func _draw_ring() -> void:
 func _draw() -> void:
 	if _dead:
 		return
+	if _overhead != null:
+		draw_set_transform(_overhead.position, 0.0, _overhead.scale) # in the overhead's space
 	# HP bar: dark rounded back, a fill green → yellow → red, a light top line.
 	var bar := Rect2(-HP_BAR_WIDTH / 2, -_art_top - 12, HP_BAR_WIDTH, 8)
 	if is_boss(): # the HUD's big bar
