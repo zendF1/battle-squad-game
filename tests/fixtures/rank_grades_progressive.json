@@ -1,0 +1,208 @@
+{
+  "divisionPoints": 100,
+  "ladderTop": "dai_ta",
+  "list": [
+    {
+      "grade": "binh_nhi",
+      "name": "Binh nhì",
+      "divisions": 3,
+      "minPoints": 0,
+      "winPoints": 30,
+      "lossPoints": 5,
+      "general": false,
+      "divisionPoints": 100
+    },
+    {
+      "grade": "binh_nhat",
+      "name": "Binh nhất",
+      "divisions": 3,
+      "minPoints": 300,
+      "winPoints": 29,
+      "lossPoints": 5,
+      "general": false,
+      "divisionPoints": 200
+    },
+    {
+      "grade": "ha_si",
+      "name": "Hạ sĩ",
+      "divisions": 3,
+      "minPoints": 900,
+      "winPoints": 28,
+      "lossPoints": 5,
+      "general": false,
+      "divisionPoints": 300
+    },
+    {
+      "grade": "trung_si",
+      "name": "Trung sĩ",
+      "divisions": 3,
+      "minPoints": 1800,
+      "winPoints": 27,
+      "lossPoints": 5,
+      "general": false,
+      "divisionPoints": 400
+    },
+    {
+      "grade": "thuong_si",
+      "name": "Thượng sĩ",
+      "divisions": 3,
+      "minPoints": 3000,
+      "winPoints": 26,
+      "lossPoints": 5,
+      "general": false,
+      "divisionPoints": 500
+    },
+    {
+      "grade": "hoc_vien",
+      "name": "Học viên",
+      "divisions": 3,
+      "minPoints": 4500,
+      "winPoints": 25,
+      "lossPoints": 15,
+      "general": false,
+      "divisionPoints": 600
+    },
+    {
+      "grade": "thieu_uy",
+      "name": "Thiếu úy",
+      "divisions": 3,
+      "minPoints": 6300,
+      "winPoints": 24,
+      "lossPoints": 15,
+      "general": false,
+      "divisionPoints": 700
+    },
+    {
+      "grade": "trung_uy",
+      "name": "Trung úy",
+      "divisions": 3,
+      "minPoints": 8400,
+      "winPoints": 23,
+      "lossPoints": 15,
+      "general": false,
+      "divisionPoints": 800
+    },
+    {
+      "grade": "thuong_uy",
+      "name": "Thượng úy",
+      "divisions": 3,
+      "minPoints": 10800,
+      "winPoints": 22,
+      "lossPoints": 15,
+      "general": false,
+      "divisionPoints": 900
+    },
+    {
+      "grade": "dai_uy",
+      "name": "Đại úy",
+      "divisions": 3,
+      "minPoints": 13500,
+      "winPoints": 21,
+      "lossPoints": 15,
+      "general": false,
+      "divisionPoints": 1000
+    },
+    {
+      "grade": "thieu_ta",
+      "name": "Thiếu tá",
+      "divisions": 3,
+      "minPoints": 16500,
+      "winPoints": 20,
+      "lossPoints": 15,
+      "general": false,
+      "divisionPoints": 1100
+    },
+    {
+      "grade": "trung_ta",
+      "name": "Trung tá",
+      "divisions": 3,
+      "minPoints": 19800,
+      "winPoints": 19,
+      "lossPoints": 15,
+      "general": false,
+      "divisionPoints": 1200
+    },
+    {
+      "grade": "thuong_ta",
+      "name": "Thượng tá",
+      "divisions": 3,
+      "minPoints": 23400,
+      "winPoints": 18,
+      "lossPoints": 15,
+      "general": false,
+      "divisionPoints": 1300
+    },
+    {
+      "grade": "dai_ta",
+      "name": "Đại tá",
+      "divisions": 3,
+      "minPoints": 27300,
+      "winPoints": 17,
+      "lossPoints": 15,
+      "general": false,
+      "divisionPoints": 1400
+    },
+    {
+      "grade": "thieu_tuong",
+      "name": "Thiếu tướng",
+      "divisions": 1,
+      "minPoints": 30100,
+      "winPoints": 0,
+      "lossPoints": 0,
+      "general": true,
+      "divisionPoints": 0
+    },
+    {
+      "grade": "trung_tuong",
+      "name": "Trung tướng",
+      "divisions": 1,
+      "minPoints": 30100,
+      "winPoints": 0,
+      "lossPoints": 0,
+      "general": true,
+      "divisionPoints": 0
+    },
+    {
+      "grade": "thuong_tuong",
+      "name": "Thượng tướng",
+      "divisions": 1,
+      "minPoints": 30100,
+      "winPoints": 0,
+      "lossPoints": 0,
+      "general": true,
+      "divisionPoints": 0
+    },
+    {
+      "grade": "dai_tuong",
+      "name": "Đại tướng",
+      "divisions": 1,
+      "minPoints": 30100,
+      "winPoints": 0,
+      "lossPoints": 0,
+      "general": true,
+      "divisionPoints": 0
+    }
+  ],
+  "generals": [
+    {
+      "grade": "thieu_tuong",
+      "fromPos": 7,
+      "toPos": 10
+    },
+    {
+      "grade": "trung_tuong",
+      "fromPos": 4,
+      "toPos": 6
+    },
+    {
+      "grade": "thuong_tuong",
+      "fromPos": 2,
+      "toPos": 3
+    },
+    {
+      "grade": "dai_tuong",
+      "fromPos": 1,
+      "toPos": 1
+    }
+  ]
+}
